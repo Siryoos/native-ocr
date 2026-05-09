@@ -1,0 +1,43 @@
+# ---------------------------------------------------------------------------
+# Deep Learning Backend (CPU-optimised)
+# ---------------------------------------------------------------------------
+
+torch>=2.1.0
+torchvision>=0.16.0
+transformers>=4.37.0
+hf_transfer
+
+# Optional: Intel Extension for PyTorch -- 2-3x CPU speed-up on Intel CPUs
+# Uncomment the line below if running on Intel hardware:
+# intel-extension-for-pytorch>=2.1.0
+
+# ---------------------------------------------------------------------------
+# Document Normalisation
+# ---------------------------------------------------------------------------
+
+# PDF -> image conversion (wraps poppler's pdftoppm)
+pdf2image==1.17.0
+
+# Scientific computing (used internally by NumPy-based image handling)
+numpy==1.26.4
+setuptools>=65.0.0
+
+# ---------------------------------------------------------------------------
+# BiDi Text Reconstruction
+# ---------------------------------------------------------------------------
+
+# Unicode Bidirectional Algorithm (UAX#9) implementation
+python-bidi==0.4.2
+
+# ---------------------------------------------------------------------------
+# Image loading (used by document_processor.py)
+# ---------------------------------------------------------------------------
+
+Pillow==10.3.0
+
+# ---------------------------------------------------------------------------
+# Native PDF Text Extraction
+# ---------------------------------------------------------------------------
+
+# Native text extraction from PDFs (avoids CV/OCR overhead where possible)
+pdfplumber==0.11.0

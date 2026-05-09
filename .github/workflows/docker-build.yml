@@ -1,0 +1,64 @@
+# ===========================================================================
+# CI/CD — Lint & Docker Build Validation
+# ===========================================================================
+#
+# Triggers on every push and pull request to the main branch.
+#
+# Jobs:
+#   1. lint   — Python 3.10 + flake8 (syntax errors, undefined names)
+#   2. build  — Docker Compose image build (proves containerisation is healthy)
+# ===========================================================================
+
+name: CI — Lint & Docker Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  # -------------------------------------------------------------------------
+  # Job 1: Python Linting
+  # -------------------------------------------------------------------------
+  lint:
+    name: Python Lint (flake8)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.10
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Install flake8
+        run: pip install flake8
+
+      - name: Run flake8 — syntax errors & undefined names
+        run: |
+          # Stop the build if there are Python syntax errors or undefined names
+          flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
+
+      - name: Run flake8 — full style warnings (non-blocking)
+        continue-on-error: true
+        run: |
+          # Treat all other issues as warnings (exit-zero so the build continues)
+          flake8 . --count --exit-zero --max-complexity=10 --max-line-length=120 --statistics
+
+  # -------------------------------------------------------------------------
+  # Job 2: Docker Image Build
+  # -------------------------------------------------------------------------
+  build:
+    name: Docker Compose Build
+    runs-on: ubuntu-latest
+    needs: lint
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Build Docker image via Compose
+        run: docker compose build

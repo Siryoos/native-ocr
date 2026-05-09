@@ -1,0 +1,97 @@
+# ===========================================================================
+# docker-compose.yml — OCR Pipeline (Local Production)
+# ===========================================================================
+#
+# Services:
+#   ocr        — Main pipeline.  Pass CLI args after `docker compose run ocr`.
+#   bootstrap  — One-shot: downloads Qwen2-VL weights to the host cache.
+#
+# Volumes:
+#   ./data/input    → /data/input    (source PDFs / images)
+#   ./data/output   → /data/output   (extraction results)
+#   ./data/hf-cache → /app/.cache/huggingface  (model weights)
+#
+# GPU:
+#   Requires nvidia-container-toolkit on the host.
+#   Falls back to CPU gracefully if no GPU is detected at runtime.
+# ===========================================================================
+
+services:
+  # -------------------------------------------------------------------------
+  # Main OCR Pipeline
+  # -------------------------------------------------------------------------
+  ocr:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ocr-pipeline:latest
+    container_name: ocr-pipeline
+
+    # Forward all CLI args to main.py via the ENTRYPOINT
+    # Override at runtime:  docker compose run ocr <args>
+
+    volumes:
+      # Input documents (read-only — pipeline never writes here)
+      - ./data/input:/data/input:ro
+
+      # Output results (writable)
+      - ./data/output:/data/output
+
+      # Hugging Face model cache (persists weights on the host)
+      - ./data/hf-cache:/app/.cache/huggingface
+
+    environment:
+      - HF_HOME=/app/.cache/huggingface
+      - TRANSFORMERS_OFFLINE=1
+      - HF_HUB_ENABLE_HF_TRANSFER=1
+      # Uncomment to pass a Hugging Face token for gated models:
+      # - HF_TOKEN=hf_xxxxxxxxxxxxxxxxxxxx
+
+    # --- NVIDIA GPU Pass-through ---
+    # Requires nvidia-container-toolkit installed on the host.
+    # If no GPU is present, the container runs on CPU automatically.
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+    # Prevent the container from consuming all host memory
+    # Adjust based on your hardware; 16 GB is a safe default for the 2B model.
+    # mem_limit: 16g
+
+    stdin_open: true
+    tty: true
+
+  # -------------------------------------------------------------------------
+  # Bootstrap: One-shot model weight download
+  # -------------------------------------------------------------------------
+  # Run ONCE before the first OCR job to pre-download the Qwen2-VL weights:
+  #   docker compose run --rm bootstrap
+  # -------------------------------------------------------------------------
+  bootstrap:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ocr-pipeline:latest
+    container_name: ocr-bootstrap
+
+    # Override entrypoint to run the bootstrap script instead of main.py
+    entrypoint: ["python", "scripts/bootstrap.py"]
+
+    volumes:
+      # Mount the same cache directory so weights persist for the ocr service
+      - ./data/hf-cache:/app/.cache/huggingface
+
+    environment:
+      - HF_HOME=/app/.cache/huggingface
+      # Bootstrap MUST be online to download weights
+      - TRANSFORMERS_OFFLINE=0
+      - HF_HUB_ENABLE_HF_TRANSFER=1
+      # Uncomment if the model is gated:
+      # - HF_TOKEN=hf_xxxxxxxxxxxxxxxxxxxx
+
+    # GPU not required for downloading weights
+    # (loads model on CPU during bootstrap — see bootstrap.py)
